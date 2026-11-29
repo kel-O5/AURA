@@ -41,31 +41,197 @@ interface CompanyMatchCarouselProps {
 // How many company cards are shown per page.
 const PAGE_SIZE = 3;
 
-// Major Philippine cities / business districts a job posting's location
-// string is likely to mention (jsearch_client.py builds `location` from
-// job_city, job_state, job_country — e.g. "Makati, Metro Manila,
-// Philippines" — so a plain substring match against these names works).
-const PH_LOCATIONS = [
-  'Metro Manila',
-  'Manila',
-  'Quezon City',
-  'Makati',
-  'Taguig',
-  'BGC',
-  'Pasig',
-  'Mandaluyong',
-  'Pasay',
-  'Parañaque',
-  'Muntinlupa',
-  'San Juan',
-  'Cebu City',
-  'Davao City',
-  'Iloilo City',
-  'Bacolod City',
+// All 149 cities of the Philippines (PSA / Wikipedia list, 2024), A to Z. "Metro Manila" is
+// not a city, so it is no longer an option: its 16 cities (Manila, Quezon City, Makati,
+// Taguig, ...) are listed individually. Four names belong to two cities each (Naga,
+// San Carlos, San Fernando, Talisay), so each appears once and matches both.
+const PH_CITIES = [
+  'Alaminos',
+  'Angeles',
+  'Antipolo',
+  'Bacolod',
+  'Bacoor',
+  'Bago',
+  'Baguio',
+  'Bais',
+  'Balanga',
+  'Baliwag',
+  'Batac',
+  'Batangas City',
+  'Bayawan',
+  'Baybay',
+  'Bayugan',
+  'Biñan',
+  'Bislig',
+  'Bogo',
+  'Borongan',
+  'Butuan',
+  'Cabadbaran',
+  'Cabanatuan',
+  'Cabuyao',
+  'Cadiz',
   'Cagayan de Oro',
-  'Baguio City',
-  'Remote',
+  'Calaca',
+  'Calamba',
+  'Calapan',
+  'Calbayog',
+  'Caloocan',
+  'Candon',
+  'Canlaon',
+  'Carcar',
+  'Carmona',
+  'Catbalogan',
+  'Cauayan',
+  'Cavite City',
+  'Cebu City',
+  'Cotabato City',
+  'Dagupan',
+  'Danao',
+  'Dapitan',
+  'Dasmariñas',
+  'Davao City',
+  'Digos',
+  'Dipolog',
+  'Dumaguete',
+  'El Salvador',
+  'Escalante',
+  'Gapan',
+  'General Santos',
+  'General Trias',
+  'Gingoog',
+  'Guihulngan',
+  'Himamaylan',
+  'Ilagan',
+  'Iligan',
+  'Iloilo City',
+  'Imus',
+  'Iriga',
+  'Isabela City',
+  'Kabankalan',
+  'Kidapawan',
+  'Koronadal',
+  'La Carlota',
+  'Lamitan',
+  'Laoag',
+  'Lapu-Lapu',
+  'Las Piñas',
+  'Legazpi',
+  'Ligao',
+  'Lipa',
+  'Lucena',
+  'Maasin',
+  'Mabalacat',
+  'Makati',
+  'Malabon',
+  'Malaybalay',
+  'Malolos',
+  'Mandaluyong',
+  'Mandaue',
+  'Manila',
+  'Marawi',
+  'Marikina',
+  'Masbate City',
+  'Mati',
+  'Meycauayan',
+  'Muñoz',
+  'Muntinlupa',
+  'Naga',
+  'Navotas',
+  'Olongapo',
+  'Ormoc',
+  'Oroquieta',
+  'Ozamiz',
+  'Pagadian',
+  'Palayan',
+  'Panabo',
+  'Parañaque',
+  'Pasay',
+  'Pasig',
+  'Passi',
+  'Puerto Princesa',
+  'Quezon City',
+  'Roxas',
+  'Sagay',
+  'Samal',
+  'San Carlos',
+  'San Fernando',
+  'San Jose',
+  'San Jose del Monte',
+  'San Juan',
+  'San Pablo',
+  'San Pedro',
+  'Santa Rosa',
+  'Santiago',
+  'Santo Tomas',
+  'Silay',
+  'Sipalay',
+  'Sorsogon City',
+  'Surigao City',
+  'Tabaco',
+  'Tabuk',
+  'Tacloban',
+  'Tacurong',
+  'Tagaytay',
+  'Tagbilaran',
+  'Taguig',
+  'Tagum',
+  'Talisay',
+  'Tanauan',
+  'Tandag',
+  'Tangub',
+  'Tanjay',
+  'Tarlac City',
+  'Tayabas',
+  'Toledo',
+  'Trece Martires',
+  'Tuguegarao',
+  'Urdaneta',
+  'Valencia',
+  'Valenzuela',
+  'Victorias',
+  'Vigan',
+  'Zamboanga City',
 ];
+
+// Shown in the Location dropdown: "Remote" first, then every city.
+const PH_LOCATIONS = ['Remote', ...PH_CITIES];
+
+// Lowercase, no accents ("Parañaque" -> "paranaque"), only letters, digits and spaces.
+const normalizePlace = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+// Other ways a job posting may write a city.
+const CITY_ALIASES: Record<string, string[]> = {
+  Taguig: ['bgc', 'bonifacio global city', 'fort bonifacio'],
+  'Quezon City': ['qc'],
+  'General Santos': ['gensan'],
+  'Cagayan de Oro': ['cdo'],
+  'San Jose del Monte': ['sjdm'],
+  'Lapu-Lapu': ['lapulapu'],
+};
+
+// jsearch_client.py builds `location` as "city, state, country" (for example
+// "Makati, Metro Manila, Philippines"), so only the FIRST part is the city. Comparing just
+// that part means "Cebu City" no longer matches every posting in the province of Cebu.
+function locationMatchesCity(location: string, option: string): boolean {
+  if (option === 'Remote') return /remote/i.test(location);
+
+  const first = location.split(',')[0] ?? '';
+  const city = normalizePlace(first).replace(/^(science )?city of /, '');
+  const wanted = normalizePlace(option);
+  const accepted = [
+    wanted,
+    wanted.replace(/ city$/, ''), // "Cebu City" also accepts "Cebu"
+    `${wanted} city`, // "Manila" also accepts "Manila City"
+    ...(CITY_ALIASES[option] ?? []),
+  ];
+  return accepted.includes(city);
+}
 
 // The five job types offered in the Job Type filter.
 const JOB_TYPE_OPTIONS = ['Full-time', 'Part-time', 'Contractual', 'Freelance', 'Internship'] as const;
@@ -267,7 +433,7 @@ export default function CompanyMatchCarousel({ companies }: CompanyMatchCarousel
   // Apply all active filters to the company list
   const filteredCompanies = useMemo(() => {
     return companies.filter((company) => {
-      if (locationFilter !== 'All' && !company.location.includes(locationFilter)) return false;
+      if (locationFilter !== 'All' && !locationMatchesCity(company.location, locationFilter)) return false;
 
       if (jobTypeFilter !== 'All' && toJobTypeOption(company.jobType) !== jobTypeFilter) return false;
 
