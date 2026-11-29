@@ -726,7 +726,7 @@ export default function AnalysisHistoryDetailPage() {
             </div>
 
             <div className="text-gray-900 text-xl font-bold font-['DM_Sans']">
-              Aura
+              RISE
             </div>
           </div>
 
@@ -777,7 +777,7 @@ export default function AnalysisHistoryDetailPage() {
               </div>
 
               <div className="text-gray-400 text-xs font-normal font-['DM_Sans']">
-                AURA User
+                RISE User
               </div>
             </div>
           </div>

@@ -9,7 +9,7 @@ export type ShareOutcome =
 function buildSummaryText(result: AnalysisResult): string {
   const topStrength = result.strengths[0];
   const lines = [
-    `My Aura resume analysis: ${result.ats_score}% ATS score.`,
+    `My RISE resume analysis: ${result.ats_score}% ATS score.`,
     topStrength ? `Top strength: ${topStrength}` : null,
     result.total_jobs > 0
       ? `${result.total_jobs} matching jobs found across ${result.companies.length} companies.`
@@ -37,7 +37,7 @@ export async function shareResults(result: AnalysisResult): Promise<ShareOutcome
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
       await navigator.share({
-        title: 'My Aura Resume Analysis',
+        title: 'My RISE Resume Analysis',
         text,
       });
       return { method: 'share', success: true };
