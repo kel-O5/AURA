@@ -158,7 +158,7 @@ export function generateReportPDF(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(22);
   doc.setTextColor(...COLOR.primaryDark);
-  doc.text('ARIA RESUME ANALYSIS', MARGIN, y + 20);
+  doc.text('RESUME CONTENT ANALYSIS', MARGIN, y + 20);
 
   // User details block (Top Right)
   const reportDate = new Date().toLocaleDateString('en-US', {
