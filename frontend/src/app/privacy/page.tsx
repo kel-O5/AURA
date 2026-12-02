@@ -19,8 +19,8 @@ import TableOfContents, { MobileTableOfContents } from '../../features/privacy-t
 import Reveal from '@/components/reveal';
 
 export const metadata = {
-  title: 'Privacy Policy – RISE',
-  description: 'How RISE collects, uses, and protects your data.',
+  title: 'Privacy Policy – TALAS',
+  description: 'How TALAS collects, uses, and protects your data.',
 };
 
 // Figma uses DM Sans throughout.
@@ -45,7 +45,7 @@ const SECTIONS: Section[] = [
     content: [
       {
         subtitle: '',
-        text: 'Welcome to RISE (referred to as "RISE", "we", "us", or "our"). At RISE, we are deeply committed to protecting your personal privacy. This Privacy Policy outlines the types of personal data and resume information we collect, how it is processed and analyzed, and the stringent security measures in place to safeguard your data.',
+        text: 'Welcome to TALAS (referred to as "TALAS", "we", "us", or "our"). At TALAS, we are deeply committed to protecting your personal privacy. This Privacy Policy outlines the types of personal data and resume information we collect, how it is processed and analyzed, and the stringent security measures in place to safeguard your data.',
       },
       {
         subtitle: '',
@@ -101,11 +101,11 @@ const SECTIONS: Section[] = [
   {
     icon: Share2,
     title: 'Sharing Your Information',
-    description: 'When your data leaves RISE',
+    description: 'When your data leaves TALAS',
     content: [
       {
         subtitle: '',
-        text: 'RISE does not rent, sell, or trade your personal or professional resume information to any third parties for marketing purposes. Your info is shared only in the following controlled scenarios:',
+        text: 'TALAS does not rent, sell, or trade your personal or professional resume information to any third parties for marketing purposes. Your info is shared only in the following controlled scenarios:',
       },
       {
         subtitle: '',
@@ -124,7 +124,7 @@ const SECTIONS: Section[] = [
       },
       {
         subtitle: '',
-        text: '• Full Export: You have the right to request or instantly download a structured JSON archive of all parsed resume metadata.\n• Instant Erasure: You can permanently delete your resumes, dashboard statistics, or delete your entire RISE account within account settings.\n• Opt-out options: Block telemetry tracking or optional newsletters at any time.',
+        text: '• Full Export: You have the right to request or instantly download a structured JSON archive of all parsed resume metadata.\n• Instant Erasure: You can permanently delete your resumes, dashboard statistics, or delete your entire TALAS account within account settings.\n• Opt-out options: Block telemetry tracking or optional newsletters at any time.',
       },
     ],
   },
@@ -150,7 +150,7 @@ const SECTIONS: Section[] = [
     content: [
       {
         subtitle: '',
-        text: 'RISE reserves the right to update this policy as security regulations change. In the event of a significant update, we will notify premium members and users through:',
+        text: 'TALAS reserves the right to update this policy as security regulations change. In the event of a significant update, we will notify premium members and users through:',
       },
       {
         subtitle: '',

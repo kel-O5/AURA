@@ -6,8 +6,8 @@ import TableOfContents, { MobileTableOfContents } from '../../features/privacy-t
 import Reveal from '@/components/reveal';
 
 export const metadata = {
-  title: 'Terms of Service – Aura',
-  description: 'The terms that govern your access to and use of Aura.',
+  title: 'Terms of Service – TALAS',
+  description: 'The terms that govern your access to and use of TALAS.',
 };
 
 type Section = {
@@ -15,65 +15,65 @@ type Section = {
   content: string[];
 };
 
-// Text copied from the Figma "Aura terms of service" frame.
+// Text copied from the Figma "TALAS terms of service" frame.
 // Content strings where every line starts with "•" render as a checklist.
 const SECTIONS: Section[] = [
   {
     title: 'Acceptance of Terms',
     content: [
-      'Welcome to Aura. By accessing or using our resume optimization platform, you agree to be bound by these Terms of Service. If you do not agree, please do not use the service.',
+      'Welcome to TALAS. By accessing or using our resume optimization platform, you agree to be bound by these Terms of Service. If you do not agree, please do not use the service.',
     ],
   },
   {
     title: 'User Accounts',
     content: [
       'You are responsible for maintaining accurate account information and protecting your login credentials.',
-      '• You must be at least 18 years old to create an account.\n• You are responsible for all activity that occurs under your account.\n• Notify Aura promptly if you suspect unauthorized access.',
+      '• You must be at least 18 years old to create an account.\n• You are responsible for all activity that occurs under your account.\n• Notify TALAS promptly if you suspect unauthorized access.',
     ],
   },
   {
     title: 'Use of Services',
     content: [
-      'Aura provides AI-powered resume analysis, career recommendations, and related tools for your personal, lawful use.',
+      'TALAS provides AI-powered resume analysis, career recommendations, and related tools for your personal, lawful use.',
       '• Service results are recommendations, not guarantees of employment.\n• You may use generated suggestions in your own professional materials.\n• We may improve, update, or discontinue features as the platform evolves.',
     ],
   },
   {
     title: 'Intellectual Property',
     content: [
-      'Aura and its licensors own the platform, software, visual design, algorithms, trademarks, and original service content. These Terms grant you a limited, non-exclusive, revocable license to use the service.',
+      'TALAS and its licensors own the platform, software, visual design, algorithms, trademarks, and original service content. These Terms grant you a limited, non-exclusive, revocable license to use the service.',
     ],
   },
   {
     title: 'User Content',
     content: [
-      'You retain ownership of resumes, profile details, and other materials you upload. You grant Aura a limited license to host, process, and analyze that content solely to provide and improve the services.',
-      '• You confirm that you have the right to upload your content.\n• You may download or delete your materials through account controls.\n• Aura will handle personal data in accordance with our Privacy Policy.',
+      'You retain ownership of resumes, profile details, and other materials you upload. You grant TALAS a limited license to host, process, and analyze that content solely to provide and improve the services.',
+      '• You confirm that you have the right to upload your content.\n• You may download or delete your materials through account controls.\n• TALAS will handle personal data in accordance with our Privacy Policy.',
     ],
   },
   {
     title: 'Prohibited Activities',
     content: [
-      'You agree not to misuse Aura or interfere with the experience of other users.',
-      '• Do not reverse engineer, scrape, or probe the service.\n• Do not upload malicious code, unlawful content, or another person\u2019s private information.\n• Do not impersonate others or use Aura for fraud, spam, or harassment.',
+      'You agree not to misuse TALAS or interfere with the experience of other users.',
+      '• Do not reverse engineer, scrape, or probe the service.\n• Do not upload malicious code, unlawful content, or another person\u2019s private information.\n• Do not impersonate others or use TALAS for fraud, spam, or harassment.',
     ],
   },
   {
     title: 'Disclaimers',
     content: [
-      'The service is provided \u201cas is\u201d and \u201cas available.\u201d To the fullest extent permitted by law, Aura disclaims all warranties, including fitness for a particular purpose and uninterrupted availability.',
+      'The service is provided \u201cas is\u201d and \u201cas available.\u201d To the fullest extent permitted by law, TALAS disclaims all warranties, including fitness for a particular purpose and uninterrupted availability.',
     ],
   },
   {
     title: 'Limitation of Liability',
     content: [
-      'To the fullest extent permitted by law, Aura will not be liable for indirect, incidental, special, consequential, or punitive damages, including lost opportunities, profits, or data arising from your use of the service.',
+      'To the fullest extent permitted by law, TALAS will not be liable for indirect, incidental, special, consequential, or punitive damages, including lost opportunities, profits, or data arising from your use of the service.',
     ],
   },
   {
     title: 'Termination',
     content: [
-      'You may stop using Aura at any time. We may suspend or terminate access if you violate these Terms, create risk for other users, or use the service unlawfully. Provisions that should reasonably survive termination will remain in effect.',
+      'You may stop using TALAS at any time. We may suspend or terminate access if you violate these Terms, create risk for other users, or use the service unlawfully. Provisions that should reasonably survive termination will remain in effect.',
     ],
   },
   {
@@ -85,13 +85,13 @@ const SECTIONS: Section[] = [
   {
     title: 'Changes to Terms',
     content: [
-      'We may update these Terms to reflect changes to our services, laws, or business practices. For material updates, we will provide reasonable notice through Aura or by email. Continued use after the effective date means you accept the revised Terms.',
+      'We may update these Terms to reflect changes to our services, laws, or business practices. For material updates, we will provide reasonable notice through TALAS or by email. Continued use after the effective date means you accept the revised Terms.',
     ],
   },
   {
     title: 'Contact Information',
     content: [
-      'For questions about these Terms of Service, please contact the Aura team.',
+      'For questions about these Terms of Service, please contact the TALAS team.',
       '• Email: analyzeaura@gmail.com',
     ],
   },
