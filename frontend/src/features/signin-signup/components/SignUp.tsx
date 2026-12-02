@@ -214,7 +214,7 @@ export default function SignUp() {
       setEmailLocked(isValidEmail(prefillEmail));
       setNotice(
         (fromSignIn
-          ? `No Aura account exists yet for the email on ${via === 'your account' ? via : `your ${via} account`}. `
+          ? `No TALAS account exists yet for the email on ${via === 'your account' ? via : `your ${via} account`}. `
           : `You chose ${via === 'your account' ? 'to sign up' : `to sign up with ${via}`}. `) +
           `Complete the form below to create your account. We will send a 6-digit verification code to ${prefillEmail}.`
       );
@@ -402,7 +402,7 @@ export default function SignUp() {
         <>
           <div className="flex flex-col items-center gap-[6px] text-center">
             <h1 className="text-[28px] font-extrabold leading-tight text-[#111827]">Create Account</h1>
-            <p className="text-[14px] text-[#4b5563]">Sign up for your AURA account</p>
+            <p className="text-[14px] text-[#4b5563]">Sign up for your TALAS account</p>
           </div>
 
           {notice && (

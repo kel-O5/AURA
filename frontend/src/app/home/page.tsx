@@ -124,7 +124,7 @@ const FEATURES: { icon: LucideIcon; tile: string; title: string; text: string }[
     icon: Target,
     tile: TILE.violet,
     title: 'Company Targeting',
-    text: 'Select specific top-tier companies. RISE adapts its insights to match historical templates favored by those team structures.',
+    text: 'Select specific top-tier companies. TALAS adapts its insights to match historical templates favored by those team structures.',
   },
   {
     icon: Lock,
@@ -185,12 +185,12 @@ const FAQ_LEFT = [
       'An ATS (Applicant Tracking System) score is a diagnostic measurement representing how easily automated resume screening software parses, reads, and prioritizes your professional profile relative to target roles.',
   },
   {
-    question: 'How does RISE analyze my resume?',
+    question: 'How does TALAS analyze my resume?',
     answer:
       'We leverage a fine-tuned BERT language architecture combined with modern ATS parsing schemas to analyze document headings, font patterns, keyword relevance weights, and quantified achievements.',
   },
   {
-    question: 'Is RISE free to use?',
+    question: 'Is TALAS free to use?',
     answer:
       'Yes, you can upload and analyze your resume for an overall diagnostic score completely free of charge. Premium tier unlocks detailed recommendations.',
   },
@@ -210,7 +210,7 @@ const FAQ_RIGHT = [
   {
     question: 'How long does the analysis take?',
     answer:
-      "RISE analyzes your resume in under 30 seconds. You'll receive your ATS score, keyword gaps, and actionable suggestions almost instantly.",
+      "TALAS analyzes your resume in under 30 seconds. You'll receive your ATS score, keyword gaps, and actionable suggestions almost instantly.",
   },
 ];
 
@@ -316,7 +316,7 @@ const fieldClass = (hasError: boolean) =>
 
 // Contact form card from the Figma landing page.
 // A valid submit POSTs to /api/contact (src/app/api/contact/route.ts), which emails the
-// message to the RISE inbox with the visitor's address as Reply-To.
+// message to the TALAS inbox with the visitor's address as Reply-To.
 const MESSAGE_MAX = 2000;
 
 function ContactForm() {
@@ -728,7 +728,7 @@ export default function HomePage() {
           <SectionHeader
             before="Frequently Asked "
             accent="Questions"
-            subtitle="Everything you need to know about navigating applicant tracking filters with RISE."
+            subtitle="Everything you need to know about navigating applicant tracking filters with TALAS."
           />
 
           <div className="flex w-full flex-col items-start gap-4 lg:flex-row lg:gap-12">
