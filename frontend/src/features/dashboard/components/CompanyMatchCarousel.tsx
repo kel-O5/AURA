@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 
 import {
@@ -41,212 +41,221 @@ interface CompanyMatchCarouselProps {
 // How many company cards are shown per page.
 const PAGE_SIZE = 3;
 
-// All 149 cities of the Philippines (PSA / Wikipedia list, 2024), A to Z. "Metro Manila" is
-// not a city, so it is no longer an option: its 16 cities (Manila, Quezon City, Makati,
-// Taguig, ...) are listed individually. Four names belong to two cities each (Naga,
-// San Carlos, San Fernando, Talisay), so each appears once and matches both.
-const PH_CITIES = [
-  'Alaminos',
-  'Angeles',
-  'Antipolo',
-  'Bacolod',
-  'Bacoor',
-  'Bago',
-  'Baguio',
-  'Bais',
-  'Balanga',
-  'Baliwag',
-  'Batac',
-  'Batangas City',
-  'Bayawan',
-  'Baybay',
-  'Bayugan',
-  'Biñan',
-  'Bislig',
-  'Bogo',
-  'Borongan',
-  'Butuan',
-  'Cabadbaran',
-  'Cabanatuan',
-  'Cabuyao',
-  'Cadiz',
-  'Cagayan de Oro',
-  'Calaca',
-  'Calamba',
-  'Calapan',
-  'Calbayog',
-  'Caloocan',
-  'Candon',
-  'Canlaon',
-  'Carcar',
-  'Carmona',
-  'Catbalogan',
-  'Cauayan',
-  'Cavite City',
-  'Cebu City',
-  'Cotabato City',
-  'Dagupan',
-  'Danao',
-  'Dapitan',
-  'Dasmariñas',
-  'Davao City',
-  'Digos',
-  'Dipolog',
-  'Dumaguete',
-  'El Salvador',
-  'Escalante',
-  'Gapan',
-  'General Santos',
-  'General Trias',
-  'Gingoog',
-  'Guihulngan',
-  'Himamaylan',
-  'Ilagan',
-  'Iligan',
-  'Iloilo City',
-  'Imus',
-  'Iriga',
-  'Isabela City',
-  'Kabankalan',
-  'Kidapawan',
-  'Koronadal',
-  'La Carlota',
-  'Lamitan',
-  'Laoag',
-  'Lapu-Lapu',
-  'Las Piñas',
-  'Legazpi',
-  'Ligao',
-  'Lipa',
-  'Lucena',
-  'Maasin',
-  'Mabalacat',
-  'Makati',
-  'Malabon',
-  'Malaybalay',
-  'Malolos',
-  'Mandaluyong',
-  'Mandaue',
-  'Manila',
-  'Marawi',
-  'Marikina',
-  'Masbate City',
-  'Mati',
-  'Meycauayan',
-  'Muñoz',
-  'Muntinlupa',
-  'Naga',
-  'Navotas',
-  'Olongapo',
-  'Ormoc',
-  'Oroquieta',
-  'Ozamiz',
-  'Pagadian',
-  'Palayan',
-  'Panabo',
-  'Parañaque',
-  'Pasay',
-  'Pasig',
-  'Passi',
-  'Puerto Princesa',
-  'Quezon City',
-  'Roxas',
-  'Sagay',
-  'Samal',
-  'San Carlos',
-  'San Fernando',
-  'San Jose',
-  'San Jose del Monte',
-  'San Juan',
-  'San Pablo',
-  'San Pedro',
-  'Santa Rosa',
-  'Santiago',
-  'Santo Tomas',
-  'Silay',
-  'Sipalay',
-  'Sorsogon City',
-  'Surigao City',
-  'Tabaco',
-  'Tabuk',
-  'Tacloban',
-  'Tacurong',
-  'Tagaytay',
-  'Tagbilaran',
-  'Taguig',
-  'Tagum',
-  'Talisay',
-  'Tanauan',
-  'Tandag',
-  'Tangub',
-  'Tanjay',
-  'Tarlac City',
-  'Tayabas',
-  'Toledo',
-  'Trece Martires',
-  'Tuguegarao',
-  'Urdaneta',
-  'Valencia',
-  'Valenzuela',
-  'Victorias',
-  'Vigan',
-  'Zamboanga City',
+// ───────────── Location filter: Region -> City ("ladder") ─────────────
+// Level 1 is a region (or "Remote"). Once a region is chosen, level 2 lists that
+// region's cities so the user can narrow down further. Picking only a region shows
+// every company in it, including all of its cities.
+//
+// jsearch_client.py builds `location` from job_city, job_state, job_country, e.g.
+// "Makati, Metro Manila, Philippines". We split that on commas and compare each
+// part with the names below (ignoring accents, case and a "City" suffix), so
+// "Manila" does not accidentally match "Makati, Metro Manila".
+//
+// To add a place: add it to the right region. `aliases` are other spellings a
+// posting might use. `keywords` are province / region names that also mean
+// "somewhere in this region" (a city name in `cities` is always included).
+type PhCity = { name: string; aliases?: string[] };
+type PhRegion = { name: string; keywords: string[]; cities: PhCity[] };
+
+const REMOTE = 'Remote';
+// Joins region + city in one option value when a city is picked from the Region box.
+const CITY_SEP = '::';
+
+const PH_REGIONS: PhRegion[] = [
+  {
+    name: 'Metro Manila',
+    keywords: ['Metro Manila', 'National Capital Region', 'NCR'],
+    cities: [
+      { name: 'Manila' },
+      { name: 'Quezon City' },
+      { name: 'Makati' },
+      { name: 'Taguig', aliases: ['BGC', 'Bonifacio Global City', 'Fort Bonifacio'] },
+      { name: 'Pasig' },
+      { name: 'Mandaluyong' },
+      { name: 'Pasay' },
+      { name: 'Parañaque' },
+      { name: 'Muntinlupa' },
+      { name: 'San Juan' },
+      { name: 'Caloocan' },
+      { name: 'Las Piñas' },
+      { name: 'Marikina' },
+      { name: 'Valenzuela' },
+      { name: 'Malabon' },
+      { name: 'Navotas' },
+    ],
+  },
+  {
+    name: 'Calabarzon',
+    keywords: ['Calabarzon', 'Region IV-A', 'Cavite', 'Laguna', 'Batangas', 'Rizal'],
+    cities: [
+      { name: 'Antipolo' },
+      { name: 'Bacoor' },
+      { name: 'Dasmariñas' },
+      { name: 'Imus' },
+      { name: 'Calamba' },
+      { name: 'Santa Rosa' },
+      { name: 'Biñan' },
+      { name: 'Lipa' },
+      { name: 'Batangas City' },
+      { name: 'Lucena' },
+    ],
+  },
+  {
+    name: 'Central Luzon',
+    keywords: ['Central Luzon', 'Region III', 'Pampanga', 'Bulacan', 'Zambales', 'Tarlac', 'Nueva Ecija', 'Bataan', 'Aurora'],
+    cities: [
+      { name: 'Angeles', aliases: ['Clark'] },
+      { name: 'San Fernando' },
+      { name: 'Malolos' },
+      { name: 'Olongapo', aliases: ['Subic'] },
+      { name: 'Tarlac City' },
+      { name: 'Cabanatuan' },
+    ],
+  },
+  {
+    name: 'Ilocos Region',
+    keywords: ['Ilocos Region', 'Region I', 'Ilocos Norte', 'Ilocos Sur', 'La Union', 'Pangasinan'],
+    cities: [{ name: 'Laoag' }, { name: 'Vigan' }, { name: 'Dagupan' }, { name: 'Urdaneta' }],
+  },
+  {
+    name: 'Cordillera (CAR)',
+    keywords: ['Cordillera Administrative Region', 'Cordillera', 'CAR', 'Benguet'],
+    cities: [{ name: 'Baguio City' }],
+  },
+  {
+    name: 'Cagayan Valley',
+    keywords: ['Cagayan Valley', 'Region II', 'Isabela', 'Cagayan'],
+    cities: [{ name: 'Tuguegarao' }, { name: 'Santiago' }],
+  },
+  {
+    name: 'Mimaropa',
+    keywords: ['Mimaropa', 'Region IV-B', 'Palawan', 'Oriental Mindoro', 'Occidental Mindoro'],
+    cities: [{ name: 'Puerto Princesa' }, { name: 'Calapan' }],
+  },
+  {
+    name: 'Bicol Region',
+    keywords: ['Bicol Region', 'Bicol', 'Region V', 'Albay', 'Camarines Sur'],
+    cities: [{ name: 'Legazpi' }, { name: 'Naga' }],
+  },
+  {
+    name: 'Western Visayas',
+    keywords: ['Western Visayas', 'Region VI', 'Iloilo', 'Aklan', 'Capiz'],
+    cities: [{ name: 'Iloilo City' }, { name: 'Roxas City' }, { name: 'Kalibo' }],
+  },
+  {
+    name: 'Negros Island Region',
+    keywords: ['Negros Island Region', 'Negros Occidental', 'Negros Oriental', 'Siquijor'],
+    cities: [{ name: 'Bacolod City' }, { name: 'Dumaguete' }],
+  },
+  {
+    name: 'Central Visayas',
+    keywords: ['Central Visayas', 'Region VII', 'Cebu', 'Bohol'],
+    cities: [
+      { name: 'Cebu City' },
+      { name: 'Mandaue' },
+      { name: 'Lapu-Lapu' },
+      { name: 'Talisay' },
+      { name: 'Tagbilaran' },
+    ],
+  },
+  {
+    name: 'Eastern Visayas',
+    keywords: ['Eastern Visayas', 'Region VIII', 'Leyte', 'Samar'],
+    cities: [{ name: 'Tacloban' }, { name: 'Ormoc' }],
+  },
+  {
+    name: 'Zamboanga Peninsula',
+    keywords: ['Zamboanga Peninsula', 'Region IX', 'Zamboanga'],
+    cities: [{ name: 'Zamboanga City' }],
+  },
+  {
+    name: 'Northern Mindanao',
+    keywords: ['Northern Mindanao', 'Region X', 'Misamis Oriental', 'Bukidnon'],
+    cities: [{ name: 'Cagayan de Oro' }, { name: 'Iligan' }],
+  },
+  {
+    name: 'Davao Region',
+    keywords: ['Davao Region', 'Region XI', 'Davao del Sur', 'Davao del Norte', 'Davao de Oro'],
+    cities: [{ name: 'Davao City' }, { name: 'Tagum' }],
+  },
+  {
+    name: 'SOCCSKSARGEN',
+    keywords: ['SOCCSKSARGEN', 'Region XII', 'South Cotabato', 'Sarangani'],
+    cities: [{ name: 'General Santos' }, { name: 'Koronadal' }],
+  },
+  {
+    name: 'Caraga',
+    keywords: ['Caraga', 'Region XIII', 'Agusan del Norte', 'Surigao del Norte'],
+    cities: [{ name: 'Butuan' }],
+  },
+  {
+    name: 'BARMM',
+    keywords: ['BARMM', 'Bangsamoro', 'Maguindanao', 'Lanao del Sur'],
+    cities: [{ name: 'Cotabato City' }, { name: 'Marawi' }],
+  },
 ];
 
-// Shown in the Location dropdown: "Remote" first, then every city.
-const PH_LOCATIONS = ['Remote', ...PH_CITIES];
-
-// Lowercase, no accents ("Parañaque" -> "paranaque"), only letters, digits and spaces.
-const normalizePlace = (text: string) =>
-  text
+// Lowercase, strip accents, drop "City of" / "City" so "Parañaque City" == "paranaque".
+function normalizePlace(text: string): string {
+  return text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/^city of\s+/, '')
+    .replace(/\s+city$/, '')
+    .replace(/\s+/g, ' ')
     .trim();
-
-// Other ways a job posting may write a city.
-const CITY_ALIASES: Record<string, string[]> = {
-  Taguig: ['bgc', 'bonifacio global city', 'fort bonifacio'],
-  'Quezon City': ['qc'],
-  'General Santos': ['gensan'],
-  'Cagayan de Oro': ['cdo'],
-  'San Jose del Monte': ['sjdm'],
-  'Lapu-Lapu': ['lapulapu'],
-};
-
-// jsearch_client.py builds `location` as "city, state, country" (for example
-// "Makati, Metro Manila, Philippines"), so only the FIRST part is the city. Comparing just
-// that part means "Cebu City" no longer matches every posting in the province of Cebu.
-function locationMatchesCity(location: string, option: string): boolean {
-  if (option === 'Remote') return /remote/i.test(location);
-
-  const first = location.split(',')[0] ?? '';
-  const city = normalizePlace(first).replace(/^(science )?city of /, '');
-  const wanted = normalizePlace(option);
-  const accepted = [
-    wanted,
-    wanted.replace(/ city$/, ''), // "Cebu City" also accepts "Cebu"
-    `${wanted} city`, // "Manila" also accepts "Manila City"
-    ...(CITY_ALIASES[option] ?? []),
-  ];
-  return accepted.includes(city);
 }
 
-// The five job types offered in the Job Type filter.
-const JOB_TYPE_OPTIONS = ['Full-time', 'Part-time', 'Contractual', 'Freelance', 'Internship'] as const;
+function cityTerms(city: PhCity): Set<string> {
+  return new Set([city.name, ...(city.aliases ?? [])].map(normalizePlace));
+}
+
+// Every name that means "somewhere in this region": its keywords plus all its cities.
+const REGION_TERMS = new Map<string, Set<string>>(
+  PH_REGIONS.map((region) => [
+    region.name,
+    new Set([
+      ...region.keywords.map(normalizePlace),
+      ...region.cities.flatMap((city) => [...cityTerms(city)]),
+    ]),
+  ])
+);
+
+// True when a company's location belongs to the chosen region (and city, if one is chosen).
+function matchesLocation(location: string, regionName: string, cityName: string): boolean {
+  if (regionName === 'All') return true;
+  if (regionName === REMOTE) return location.toLowerCase().includes('remote');
+
+  const region = PH_REGIONS.find((r) => r.name === regionName);
+  if (!region) return true;
+
+  const parts = location.split(',').map(normalizePlace).filter(Boolean);
+
+  if (cityName !== 'All') {
+    const city = region.cities.find((c) => c.name === cityName);
+    if (!city) return true;
+    const terms = cityTerms(city);
+    return parts.some((part) => terms.has(part));
+  }
+
+  const terms = REGION_TERMS.get(region.name);
+  return !!terms && parts.some((part) => terms.has(part));
+}
+
+// The four job types offered in the Job Type filter.
+const JOB_TYPE_OPTIONS = ['Full-time', 'Part-time', 'Contractual', 'Freelance'] as const;
 
 // Maps whatever the backend sends (e.g. "Full-time", "FULLTIME", "Part time",
-// "CONTRACTOR", "Contract", "Freelancer", "INTERN") onto one of the five options
-// above, so the filter still matches when the wording differs. Returns null for
-// anything else; those only show under "All Job Types".
+// "CONTRACTOR", "Contract", "Freelancer") onto one of the four options above,
+// so the filter still matches when the wording differs. Returns null for
+// anything else (e.g. "Internship"); those only show under "All Job Types".
 function toJobTypeOption(raw: string): (typeof JOB_TYPE_OPTIONS)[number] | null {
   const text = raw.toLowerCase().replace(/[^a-z]/g, '');
   if (text.includes('fulltime')) return 'Full-time';
   if (text.includes('parttime')) return 'Part-time';
   if (text.includes('contract')) return 'Contractual';
   if (text.includes('freelance')) return 'Freelance';
-  if (text.startsWith('intern')) return 'Internship'; // "intern", "internship"
   return null;
 }
 
@@ -280,6 +289,224 @@ function FilterSelect({
           {children}
         </select>
         <ChevronDown className="pointer-events-none absolute right-[14px] top-1/2 size-[14px] -translate-y-1/2 text-[#4b5563]" />
+      </div>
+    </div>
+  );
+}
+
+// Lowercase + strip accents, used to compare what the user typed with option names.
+function foldText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+// One choice in a searchable dropdown.
+type ComboOption = {
+  value: string;
+  label: string;
+  /** Number of companies behind this option. 0 greys the option out. */
+  count?: number;
+  /** Small grey text after the label, e.g. "in Metro Manila". */
+  hint?: string;
+  /** Extra words that also match what the user types (e.g. "BGC" for Taguig). */
+  keywords?: string[];
+};
+
+// Searchable dropdown: click it (or tab to it) and type to narrow the list while you
+// type. Arrow keys move, Enter picks, Escape closes. Looks like FilterSelect.
+function FilterCombobox({
+  id,
+  label,
+  value,
+  options,
+  extraOptions,
+  onSelect,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  options: ComboOption[];
+  /** Extra results added while the user is typing (e.g. matching cities). */
+  extraOptions?: (needle: string) => ComboOption[];
+  onSelect: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  // null = the user is not typing, so the box shows the selected option's name.
+  const [query, setQuery] = useState<string | null>(null);
+  const [active, setActive] = useState(-1);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  const selected = options.find((o) => o.value === value);
+  const needle = foldText(query ?? '');
+
+  // What the list shows: options matching the typed text, then any extra results.
+  const shown: ComboOption[] = needle
+    ? [
+        ...options.filter((o) =>
+          [o.label, o.hint ?? '', ...(o.keywords ?? [])].some((t) => foldText(t).includes(needle))
+        ),
+        ...(extraOptions ? extraOptions(needle) : []),
+      ]
+    : options;
+
+  const isDisabled = (o: ComboOption) => o.count === 0;
+  const enabled = shown.map((o, i) => (isDisabled(o) ? -1 : i)).filter((i) => i >= 0);
+  // The highlighted row (defaults to the first selectable one).
+  const activeIdx = enabled.includes(active) ? active : (enabled[0] ?? -1);
+
+  const close = () => {
+    setOpen(false);
+    setQuery(null);
+    setActive(-1);
+  };
+
+  const choose = (option: ComboOption) => {
+    if (isDisabled(option)) return;
+    onSelect(option.value);
+    close();
+  };
+
+  // Close when the user clicks anywhere outside this dropdown.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) {
+        setOpen(false);
+        setQuery(null);
+        setActive(-1);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open]);
+
+  // Keep the highlighted row visible while moving with the arrow keys.
+  useEffect(() => {
+    if (!open) return;
+    listRef.current
+      ?.querySelector('[data-active="true"]')
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, activeIdx]);
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) {
+        setOpen(true);
+        return;
+      }
+      if (enabled.length === 0) return;
+      const pos = enabled.indexOf(activeIdx);
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActive(enabled[(pos + step + enabled.length) % enabled.length]);
+    } else if (e.key === 'Enter') {
+      if (open) {
+        e.preventDefault();
+        if (activeIdx >= 0) choose(shown[activeIdx]);
+      }
+    } else if (e.key === 'Escape') {
+      if (open) {
+        e.preventDefault();
+        close();
+      }
+    } else if (e.key === 'Tab') {
+      close();
+    }
+  };
+
+  return (
+    <div ref={boxRef} className="flex min-w-[160px] flex-1 flex-col gap-[6px] sm:w-[180px] sm:flex-none">
+      <label htmlFor={id} className="text-[11px] font-bold uppercase text-[#9ca3af]">
+        {label}
+      </label>
+
+      <div className="relative">
+        <input
+          id={id}
+          type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={`${id}-listbox`}
+          aria-autocomplete="list"
+          aria-activedescendant={open && activeIdx >= 0 ? `${id}-option-${activeIdx}` : undefined}
+          autoComplete="off"
+          spellCheck={false}
+          value={query ?? selected?.label ?? ''}
+          placeholder="Type to search…"
+          onFocus={(e) => {
+            e.currentTarget.select();
+            setOpen(true);
+          }}
+          onClick={() => setOpen(true)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActive(-1);
+            setOpen(true);
+          }}
+          onKeyDown={onKeyDown}
+          className="w-full cursor-text truncate rounded-[10px] border-[1.5px] border-white bg-white/[0.72] py-2 pl-[14px] pr-9 text-[13px] font-medium text-[#111827] shadow-[0_1px_2px_rgba(17,24,39,0.04)] outline-none transition placeholder:font-normal placeholder:text-[#9ca3af] focus:border-[#7c3aed] focus:ring-2 focus:ring-[#7c3aed]/15"
+        />
+        <ChevronDown
+          className={`pointer-events-none absolute right-[14px] top-1/2 size-[14px] -translate-y-1/2 text-[#4b5563] transition-transform ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+
+        {open && (
+          <ul
+            id={`${id}-listbox`}
+            ref={listRef}
+            role="listbox"
+            aria-label={label}
+            // Keep focus in the input while the mouse picks a row.
+            onMouseDown={(e) => e.preventDefault()}
+            className="absolute left-0 top-full z-30 mt-1 max-h-60 w-max min-w-full max-w-[300px] overflow-auto rounded-[12px] border-[1.5px] border-white bg-white p-1 shadow-[0_10px_30px_rgba(17,24,39,0.12)]"
+          >
+            {shown.length === 0 ? (
+              <li role="presentation" className="px-3 py-2 text-[13px] text-[#9ca3af]">
+                No matches
+              </li>
+            ) : (
+              shown.map((option, i) => {
+                const disabled = isDisabled(option);
+                const isActive = i === activeIdx;
+                return (
+                  <li
+                    key={`${option.value}-${i}`}
+                    id={`${id}-option-${i}`}
+                    role="option"
+                    aria-selected={option.value === value}
+                    aria-disabled={disabled || undefined}
+                    data-active={isActive}
+                    onClick={() => choose(option)}
+                    onMouseMove={() => !disabled && setActive(i)}
+                    className={`flex items-center justify-between gap-3 rounded-[8px] px-3 py-2 text-[13px] ${
+                      disabled
+                        ? 'cursor-not-allowed text-[#c4c7ce]'
+                        : isActive
+                          ? 'cursor-pointer bg-[#8b5cf6]/10 text-[#111827]'
+                          : 'cursor-pointer text-[#111827]'
+                    } ${option.value === value ? 'font-bold' : 'font-medium'}`}
+                  >
+                    <span className="min-w-0 truncate">
+                      {option.label}
+                      {option.hint && (
+                        <span className="ml-1 font-normal text-[#9ca3af]">{option.hint}</span>
+                      )}
+                    </span>
+                    {option.count !== undefined && (
+                      <span className="shrink-0 text-[12px] font-normal text-[#9ca3af]">{option.count}</span>
+                    )}
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        )}
       </div>
     </div>
   );
@@ -344,7 +571,7 @@ function CompanyCard({ company, index }: { company: CompanyMatch; index: number 
           <span className="text-[24px] font-extrabold leading-none text-[#8b5cf6]">
             {matchPercent}%
           </span>
-          <span className="text-[10px] font-bold uppercase text-[#9ca3af]">Company Match</span>
+          <span className="text-[10px] font-bold uppercase text-[#9ca3af]">Match Score</span>
         </div>
       </div>
 
@@ -405,7 +632,8 @@ function CompanyCard({ company, index }: { company: CompanyMatch; index: number 
 
 export default function CompanyMatchCarousel({ companies }: CompanyMatchCarouselProps) {
   // Filter state for location, job type, and experience level
-  const [locationFilter, setLocationFilter] = useState('All');
+  const [regionFilter, setRegionFilter] = useState('All');
+  const [cityFilter, setCityFilter] = useState('All');
   const [jobTypeFilter, setJobTypeFilter] = useState('All');
   const [experienceLevelFilter, setExperienceLevelFilter] = useState('All');
 
@@ -424,7 +652,8 @@ export default function CompanyMatchCarousel({ companies }: CompanyMatchCarousel
   // longer correspond to anything in the new data — reset to "All"
   // rather than silently showing an empty carousel.
   useEffect(() => {
-    setLocationFilter('All');
+    setRegionFilter('All');
+    setCityFilter('All');
     setJobTypeFilter('All');
     setExperienceLevelFilter('All');
     setCurrentPage(0);
@@ -433,7 +662,7 @@ export default function CompanyMatchCarousel({ companies }: CompanyMatchCarousel
   // Apply all active filters to the company list
   const filteredCompanies = useMemo(() => {
     return companies.filter((company) => {
-      if (locationFilter !== 'All' && !locationMatchesCity(company.location, locationFilter)) return false;
+      if (!matchesLocation(company.location, regionFilter, cityFilter)) return false;
 
       if (jobTypeFilter !== 'All' && toJobTypeOption(company.jobType) !== jobTypeFilter) return false;
 
@@ -444,7 +673,7 @@ export default function CompanyMatchCarousel({ companies }: CompanyMatchCarousel
     })
       // Best match first, so the list is always in a consistent order.
       .sort((a, b) => b.match - a.match);
-  }, [companies, locationFilter, jobTypeFilter, experienceLevelFilter]);
+  }, [companies, regionFilter, cityFilter, jobTypeFilter, experienceLevelFilter]);
 
   // The page and companies currently displayed, clamped to the valid range
   const totalPages = Math.max(1, Math.ceil(filteredCompanies.length / PAGE_SIZE));
@@ -456,6 +685,91 @@ export default function CompanyMatchCarousel({ companies }: CompanyMatchCarousel
   const applyFilter = (setter: (value: string) => void) => (value: string) => {
     setter(value);
     setCurrentPage(0);
+  };
+
+  // The region currently chosen (undefined for "All Regions" and "Remote")
+  const selectedRegion = PH_REGIONS.find((r) => r.name === regionFilter);
+
+  // Choosing a different region always clears the city, so the ladder starts again
+  // from "All Cities" in the new region.
+  const changeRegion = (value: string) => {
+    setRegionFilter(value);
+    setCityFilter('All');
+    setCurrentPage(0);
+  };
+
+  // How many companies each region (and, once a region is chosen, each of its cities)
+  // has in this result. Options with none are shown greyed out so they can't give an
+  // empty list.
+  const regionCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const region of PH_REGIONS) {
+      counts[region.name] = companies.filter((c) => matchesLocation(c.location, region.name, 'All')).length;
+    }
+    counts[REMOTE] = companies.filter((c) => matchesLocation(c.location, REMOTE, 'All')).length;
+    return counts;
+  }, [companies]);
+
+  const cityCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    if (selectedRegion) {
+      for (const city of selectedRegion.cities) {
+        counts[city.name] = companies.filter((c) => matchesLocation(c.location, selectedRegion.name, city.name)).length;
+      }
+    }
+    return counts;
+  }, [companies, selectedRegion]);
+
+  // Options for the Region box.
+  const regionOptions = useMemo<ComboOption[]>(
+    () => [
+      { value: 'All', label: 'All Regions' },
+      ...PH_REGIONS.map((r) => ({ value: r.name, label: r.name, count: regionCounts[r.name] })),
+      { value: REMOTE, label: REMOTE, count: regionCounts[REMOTE] },
+    ],
+    [regionCounts]
+  );
+
+  // While typing in the Region box, also offer matching cities from every region
+  // (e.g. "mak" -> Makati, in Metro Manila). Picking one sets region AND city.
+  const cityResultsForSearch = (needle: string): ComboOption[] =>
+    PH_REGIONS.flatMap((region) =>
+      region.cities
+        .filter((city) =>
+          [city.name, ...(city.aliases ?? [])].some((n) => foldText(n).includes(needle))
+        )
+        .map((city) => ({
+          value: `${region.name}${CITY_SEP}${city.name}`,
+          label: city.name,
+          hint: `in ${region.name}`,
+          count: companies.filter((c) => matchesLocation(c.location, region.name, city.name)).length,
+        }))
+    );
+
+  // Options for the City box (only exists once a region is chosen).
+  const cityOptions = useMemo<ComboOption[]>(
+    () => [
+      { value: 'All', label: 'All Cities' },
+      ...(selectedRegion?.cities ?? []).map((city) => ({
+        value: city.name,
+        label: city.name,
+        count: cityCounts[city.name],
+        keywords: city.aliases,
+      })),
+    ],
+    [selectedRegion, cityCounts]
+  );
+
+  // A plain region, or "Region::City" when a city was picked from the Region box.
+  const selectRegionOrCity = (value: string) => {
+    if (value.includes(CITY_SEP)) {
+      const [region, city] = value.split(CITY_SEP);
+      setRegionFilter(region);
+      setCityFilter(city);
+      setCurrentPage(0);
+    } else {
+      changeRegion(value);
+    }
   };
 
   // Advance to the next page, wrapping around to the start
@@ -492,19 +806,26 @@ export default function CompanyMatchCarousel({ companies }: CompanyMatchCarousel
 
       {/* Filter controls for location, job type, and experience */}
       <div className="flex flex-wrap items-end gap-3">
-        <FilterSelect
-          id="company-filter-location"
-          label="Location"
-          value={locationFilter}
-          onChange={applyFilter(setLocationFilter)}
-        >
-          <option value="All">All Locations</option>
-          {PH_LOCATIONS.map((city) => (
-            <option key={city} value={city}>
-              {city}
-            </option>
-          ))}
-        </FilterSelect>
+        {/* Level 1: region. Type to search regions or cities. */}
+        <FilterCombobox
+          id="company-filter-region"
+          label="Region"
+          value={regionFilter}
+          options={regionOptions}
+          extraOptions={cityResultsForSearch}
+          onSelect={selectRegionOrCity}
+        />
+
+        {/* Level 2: cities of the chosen region (appears only after a region is picked) */}
+        {selectedRegion && (
+          <FilterCombobox
+            id="company-filter-city"
+            label="City"
+            value={cityFilter}
+            options={cityOptions}
+            onSelect={applyFilter(setCityFilter)}
+          />
+        )}
 
         <FilterSelect
           id="company-filter-job-type"
