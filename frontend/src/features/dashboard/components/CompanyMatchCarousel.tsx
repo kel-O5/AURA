@@ -303,6 +303,25 @@ function foldText(text: string): string {
     .trim();
 }
 
+// Order of the options in a location dropdown:
+//   1. "All ..." first,
+//   2. places that have jobs, A to Z,
+//   3. places with no jobs (greyed out), A to Z.
+// When every place has jobs, the whole list is simply A to Z.
+const nameCollator = new Intl.Collator('en', { sensitivity: 'base' });
+
+function sortOptions(list: ComboOption[]): ComboOption[] {
+  const byName = (a: ComboOption, b: ComboOption) =>
+    nameCollator.compare(a.label, b.label) || nameCollator.compare(a.hint ?? '', b.hint ?? '');
+  const pinned = list.filter((o) => o.count === undefined);
+  const places = list.filter((o) => o.count !== undefined);
+  return [
+    ...pinned,
+    ...places.filter((o) => (o.count ?? 0) > 0).sort(byName),
+    ...places.filter((o) => o.count === 0).sort(byName),
+  ];
+}
+
 // One choice in a searchable dropdown.
 type ComboOption = {
   value: string;
@@ -344,14 +363,16 @@ function FilterCombobox({
   const needle = foldText(query ?? '');
 
   // What the list shows: options matching the typed text, then any extra results.
-  const shown: ComboOption[] = needle
-    ? [
-        ...options.filter((o) =>
-          [o.label, o.hint ?? '', ...(o.keywords ?? [])].some((t) => foldText(t).includes(needle))
-        ),
-        ...(extraOptions ? extraOptions(needle) : []),
-      ]
-    : options;
+  const shown: ComboOption[] = sortOptions(
+    needle
+      ? [
+          ...options.filter((o) =>
+            [o.label, o.hint ?? '', ...(o.keywords ?? [])].some((t) => foldText(t).includes(needle))
+          ),
+          ...(extraOptions ? extraOptions(needle) : []),
+        ]
+      : options
+  );
 
   const isDisabled = (o: ComboOption) => o.count === 0;
   const enabled = shown.map((o, i) => (isDisabled(o) ? -1 : i)).filter((i) => i >= 0);
@@ -499,7 +520,9 @@ function FilterCombobox({
                       )}
                     </span>
                     {option.count !== undefined && (
-                      <span className="shrink-0 text-[12px] font-normal text-[#9ca3af]">{option.count}</span>
+                      <span className="shrink-0 text-[12px] font-normal text-[#9ca3af]">
+                        {option.count} {option.count === 1 ? 'job' : 'jobs'}
+                      </span>
                     )}
                   </li>
                 );
@@ -701,24 +724,34 @@ export default function CompanyMatchCarousel({ companies }: CompanyMatchCarousel
   // How many companies each region (and, once a region is chosen, each of its cities)
   // has in this result. Options with none are shown greyed out so they can't give an
   // empty list.
+  // A company that passes the Job Type and Experience filters (location not included),
+  // so the numbers next to each place match what the list will actually show.
+  const passesOtherFilters = (company: CompanyMatch) =>
+    (jobTypeFilter === 'All' || toJobTypeOption(company.jobType) === jobTypeFilter) &&
+    (experienceLevelFilter === 'All' || company.experienceLevel === experienceLevelFilter);
+
   const regionCounts = useMemo(() => {
     const counts: Record<string, number> = {};
+    const pool = companies.filter(passesOtherFilters);
     for (const region of PH_REGIONS) {
-      counts[region.name] = companies.filter((c) => matchesLocation(c.location, region.name, 'All')).length;
+      counts[region.name] = pool.filter((c) => matchesLocation(c.location, region.name, 'All')).length;
     }
-    counts[REMOTE] = companies.filter((c) => matchesLocation(c.location, REMOTE, 'All')).length;
+    counts[REMOTE] = pool.filter((c) => matchesLocation(c.location, REMOTE, 'All')).length;
     return counts;
-  }, [companies]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companies, jobTypeFilter, experienceLevelFilter]);
 
   const cityCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     if (selectedRegion) {
+      const pool = companies.filter(passesOtherFilters);
       for (const city of selectedRegion.cities) {
-        counts[city.name] = companies.filter((c) => matchesLocation(c.location, selectedRegion.name, city.name)).length;
+        counts[city.name] = pool.filter((c) => matchesLocation(c.location, selectedRegion.name, city.name)).length;
       }
     }
     return counts;
-  }, [companies, selectedRegion]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companies, selectedRegion, jobTypeFilter, experienceLevelFilter]);
 
   // Options for the Region box.
   const regionOptions = useMemo<ComboOption[]>(
@@ -742,7 +775,9 @@ export default function CompanyMatchCarousel({ companies }: CompanyMatchCarousel
           value: `${region.name}${CITY_SEP}${city.name}`,
           label: city.name,
           hint: `in ${region.name}`,
-          count: companies.filter((c) => matchesLocation(c.location, region.name, city.name)).length,
+          count: companies.filter(
+            (c) => passesOtherFilters(c) && matchesLocation(c.location, region.name, city.name)
+          ).length,
         }))
     );
 
